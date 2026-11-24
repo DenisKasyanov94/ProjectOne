@@ -1,14 +1,26 @@
 # ProjectOne
 
-**Стек:** Python, FastAPI, SQLAlchemy, Pydantic, Alembic, PostgreSQL, Celery, RabbitMQ, Redis, MinIO, Docker, GitHub
+Educational backend project written in Python.
 
-**Статус:** 🟡 ТЗ не получено — код не начат.
+**Status:** in development — the API is not implemented yet.
 
-## Документация
+## Tech stack
 
-- [Состояние проекта](docs/artifacts/CURRENT.md) — что сделано, следующая задача, блокеры.
-- [Передача контекста](docs/artifacts/00-context-transfer.md) — правила работы, ограничения, история решений.
+- Python
+- FastAPI, SQLAlchemy, Pydantic, Alembic
+- PostgreSQL, Redis, RabbitMQ, MinIO
+- Celery
+- Docker
 
-## Правило
+## Quick start
 
-Состояние проекта живёт в файлах, не в чате. Прежде чем начинать работу — прочитай `docs/artifacts/CURRENT.md`.
+Setup and run instructions will be added once the development environment is configured and the application skeleton exists. There is nothing to run at the moment.
+
+## Repository structure
+
+Currently the repository contains only:
+
+- `README.md` — this file;
+- `.gitignore` — Git ignore rules.
+
+Application code, configuration files, database migrations and infrastructure manifests will be added later.
