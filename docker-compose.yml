@@ -1,0 +1,218 @@
+name: production-control
+
+x-app-image: &app-image
+  build:
+    context: .
+    dockerfile: Dockerfile
+  image: production-control-app:0.1.0
+
+x-app-env: &app-env
+  APP_ENV: ${APP_ENV}
+  DATABASE_URL: ${DATABASE_URL}
+  REDIS_URL: ${REDIS_URL}
+  CELERY_BROKER_URL: ${CELERY_BROKER_URL}
+  CELERY_RESULT_BACKEND: ${CELERY_RESULT_BACKEND}
+  MINIO_ENDPOINT: ${MINIO_ENDPOINT}
+  MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY}
+  MINIO_SECRET_KEY: ${MINIO_SECRET_KEY}
+  MINIO_BUCKET_REPORTS: ${MINIO_BUCKET_REPORTS}
+  MINIO_BUCKET_EXPORTS: ${MINIO_BUCKET_EXPORTS}
+  MINIO_BUCKET_IMPORTS: ${MINIO_BUCKET_IMPORTS}
+  MINIO_SECURE: ${MINIO_SECURE}
+  SMTP_HOST: ${SMTP_HOST}
+  SMTP_PORT: ${SMTP_PORT}
+  SMTP_USER: ${SMTP_USER}
+  SMTP_PASSWORD: ${SMTP_PASSWORD}
+  SMTP_FROM: ${SMTP_FROM}
+
+x-app-service: &app-service
+  <<: *app-image
+  restart: unless-stopped
+  environment:
+    <<: *app-env
+  networks:
+    - backend
+
+x-app-healthcheck: &app-healthcheck
+  interval: 30s
+  timeout: 10s
+  retries: 3
+  start_period: 30s
+
+x-broker-dependencies: &broker-dependencies
+  redis:
+    condition: service_healthy
+  rabbitmq:
+    condition: service_healthy
+
+x-worker-dependencies: &worker-dependencies
+  postgres:
+    condition: service_healthy
+  redis:
+    condition: service_healthy
+  rabbitmq:
+    condition: service_healthy
+  minio:
+    condition: service_healthy
+  minio_init:
+    condition: service_completed_successfully
+
+services:
+  postgres:
+    image: postgres:16.4-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    ports:
+      - "${POSTGRES_PORT}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - backend
+
+  redis:
+    image: redis:7.2.5-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "no", "--save", ""]
+    ports:
+      - "${REDIS_PORT}:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+    networks:
+      - backend
+
+  rabbitmq:
+    image: rabbitmq:3.13.7-management-alpine
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_DEFAULT_USER}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_DEFAULT_PASS}
+    ports:
+      - "${RABBITMQ_PORT}:5672"
+      - "${RABBITMQ_MANAGEMENT_PORT}:15672"
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+    networks:
+      - backend
+
+  minio:
+    image: minio/minio:RELEASE.2024-08-29T01-40-52Z
+    restart: unless-stopped
+    command: ["server", "/data"]
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ACCESS_KEY}
+      MINIO_ROOT_PASSWORD: ${MINIO_SECRET_KEY}
+    ports:
+      - "${MINIO_PORT}:9000"
+    volumes:
+      - minio_data:/data
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - backend
+
+  # One-shot helper: creates the buckets and exits, therefore no healthcheck.
+  minio_init:
+    <<: *app-image
+    restart: "no"
+    command: ["python", "scripts/init_minio.py"]
+    environment:
+      <<: *app-env
+    depends_on:
+      minio:
+        condition: service_healthy
+    networks:
+      - backend
+
+  api:
+    <<: *app-service
+    command:
+      - /bin/sh
+      - -c
+      - alembic upgrade head && exec uvicorn src.main:app --host 0.0.0.0 --port 8000
+    ports:
+      - "${API_PORT}:8000"
+    depends_on:
+      <<: *worker-dependencies
+    healthcheck:
+      <<: *app-healthcheck
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/docs', timeout=5)"]
+
+  celery_worker:
+    <<: *app-service
+    command:
+      - celery
+      - -A
+      - src.celery_app
+      - worker
+      - --loglevel=INFO
+      - -Q
+      - aggregation,reports,imports,exports,webhooks,scheduled
+    depends_on:
+      <<: *worker-dependencies
+    healthcheck:
+      <<: *app-healthcheck
+      test: ["CMD-SHELL", "celery -A src.celery_app inspect ping -d celery@$$HOSTNAME"]
+
+  celery_beat:
+    <<: *app-service
+    command:
+      - celery
+      - -A
+      - src.celery_app
+      - beat
+      - --loglevel=INFO
+      - --schedule=/tmp/celerybeat-schedule
+    depends_on:
+      <<: *broker-dependencies
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      <<: *app-healthcheck
+      # TODO(T-10): entrypoint check; replace with a Celery probe once src.celery_app exists.
+      test: ["CMD", "python", "-c", "import sys; cmdline = open('/proc/1/cmdline', 'rb').read(); sys.exit(0 if b'celery' in cmdline and b'beat' in cmdline else 1)"]
+
+  flower:
+    <<: *app-service
+    command:
+      - celery
+      - -A
+      - src.celery_app
+      - flower
+      - --port=5555
+      - --basic-auth=${FLOWER_BASIC_AUTH}
+    ports:
+      - "${FLOWER_PORT}:5555"
+    depends_on:
+      <<: *broker-dependencies
+    healthcheck:
+      <<: *app-healthcheck
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:5555/healthcheck', timeout=5)"]
+
+volumes:
+  postgres_data:
+  minio_data:
+
+networks:
+  backend:
+    driver: bridge
