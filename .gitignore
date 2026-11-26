@@ -32,7 +32,7 @@ celerybeat-schedule*
 *.log
 
 # Локальные тома docker
-data/
+/data/
 
 # internal process artifacts (not part of the product repo)
 docs/artifacts/
