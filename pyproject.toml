@@ -64,6 +64,11 @@ known-first-party = ["src"]
 "tests/**" = ["S101"]
 "src/core/config.py" = ["S105", "S106"]
 
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
+
 [tool.mypy]
 python_version = "3.11"
 mypy_path = "src"
