@@ -112,7 +112,10 @@ services:
       - backend
 
   minio:
-    image: minio/minio:RELEASE.2024-08-29T01-40-52Z
+    # Pinned by digest: the official minio/minio release tags are no longer resolvable
+    # in the registry, so the image is referenced by an immutable digest of the
+    # elestio/minio mirror (same binary, multi-arch index: amd64 + arm64).
+    image: elestio/minio@sha256:25348a257f1ece1b192f25f6cd9854618fa86422ac87b494b5d4e629c556d4bd
     restart: unless-stopped
     command: ["server", "/data"]
     environment:
