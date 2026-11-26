@@ -1,7 +1,7 @@
 from fastapi import APIRouter
 from pydantic import BaseModel, ConfigDict, Field
 
-from src.core.exceptions import ResourceNotFoundError, StateConflictError
+from src.core.exceptions import ResourceNotFoundError, StateConflictError, ValidationError
 
 PROBE_PREFIX = "/api/v1/probe"
 
@@ -27,6 +27,11 @@ async def probe_missing() -> None:
 @probe_router.get("/conflict")
 async def probe_conflict() -> None:
     raise StateConflictError("Batch is closed", code="batch_closed")
+
+
+@probe_router.get("/invalid")
+async def probe_invalid() -> None:
+    raise ValidationError("Shift end must be after shift start")
 
 
 @probe_router.get("/boom")

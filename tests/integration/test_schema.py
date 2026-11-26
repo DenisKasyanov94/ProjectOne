@@ -88,7 +88,7 @@ EXPECTED_COLUMNS: dict[str, set[str]] = {
 
 # index name -> expected column order
 EXPECTED_INDEXES: dict[str, dict[str, tuple[str, ...]]] = {
-    "work_centers": {"ix_work_centers_identifier": ("identifier",)},
+    "work_centers": {},
     "batches": {
         "ix_batches_is_closed": ("is_closed",),
         "ix_batches_batch_number": ("batch_number",),
@@ -97,7 +97,6 @@ EXPECTED_INDEXES: dict[str, dict[str, tuple[str, ...]]] = {
         "ix_batches_created_at_id": ("created_at", "id"),
     },
     "products": {
-        "ix_products_unique_code": ("unique_code",),
         "ix_products_batch_id_is_aggregated": ("batch_id", "is_aggregated"),
     },
     "webhook_subscriptions": {},

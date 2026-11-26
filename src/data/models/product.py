@@ -22,7 +22,6 @@ class Product(CreatedAtMixin, Base):
     __table_args__ = (
         # The code is unique across the whole system, not within a batch.
         UniqueConstraint("unique_code", name="uq_products_unique_code"),
-        Index("ix_products_unique_code", "unique_code"),
         # Serves batch_id lookups (leading column) and per-batch aggregation counts.
         Index("ix_products_batch_id_is_aggregated", "batch_id", "is_aggregated"),
     )

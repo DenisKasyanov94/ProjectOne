@@ -31,6 +31,9 @@ from src.core.database import Base
 from src.data.models._mixins import CreatedAtMixin, TimestampMixin
 
 WEBHOOK_STATUSES = ("pending", "success", "failed")
+WEBHOOK_STATUS_CHECK = "status IN ({})".format(
+    ", ".join(f"'{status}'" for status in WEBHOOK_STATUSES)
+)
 
 
 class WebhookSubscription(TimestampMixin, Base):
@@ -61,9 +64,8 @@ class WebhookSubscription(TimestampMixin, Base):
 class WebhookDelivery(CreatedAtMixin, Base):
     __tablename__ = "webhook_deliveries"
     __table_args__ = (
-        CheckConstraint(
-            "status IN ('pending', 'success', 'failed')", name="status_allowed"
-        ),  # expands to ck_webhook_deliveries_status_allowed
+        # expands to ck_webhook_deliveries_status_allowed via naming_convention
+        CheckConstraint(WEBHOOK_STATUS_CHECK, name="status_allowed"),
         # Delivery history of one subscription (FR-021).
         Index(
             "ix_webhook_deliveries_subscription_id_created_at",

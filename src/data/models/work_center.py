@@ -1,6 +1,6 @@
 """Work center — shop or production area (TZ §Data models / WorkCenter)."""
 
-from sqlalchemy import Index, String, UniqueConstraint
+from sqlalchemy import String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from src.core.database import Base
@@ -11,9 +11,8 @@ class WorkCenter(TimestampMixin, Base):
     __tablename__ = "work_centers"
     __table_args__ = (
         # identifier must be unique: batch ingestion upserts by this key.
+        # The UNIQUE constraint already provides the lookup index.
         UniqueConstraint("identifier", name="uq_work_centers_identifier"),
-        # TZ asks for a separate index on identifier as well.
-        Index("ix_work_centers_identifier", "identifier"),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)

@@ -29,29 +29,29 @@ async def test_negative_unknown_path_outside_api_prefix(client: AsyncClient) -> 
     assert_error_body(response, 404, "not_found")
 
 
-async def test_negative_missing_field_returns_validation_failed(client: AsyncClient) -> None:
+async def test_negative_missing_field_returns_validation_error(client: AsyncClient) -> None:
     response = await client.post(f"{PROBE_PREFIX}/echo", json={})
 
-    body = assert_error_body(response, 422, "validation_failed")
+    body = assert_error_body(response, 422, "validation_error")
     assert "name" in body["detail"]
 
 
-async def test_negative_extra_field_returns_validation_failed(client: AsyncClient) -> None:
+async def test_negative_extra_field_returns_validation_error(client: AsyncClient) -> None:
     response = await client.post(f"{PROBE_PREFIX}/echo", json={"name": "ok", "unexpected": 1})
 
-    assert_error_body(response, 422, "validation_failed")
+    assert_error_body(response, 422, "validation_error")
 
 
-async def test_negative_blank_string_returns_validation_failed(client: AsyncClient) -> None:
+async def test_negative_blank_string_returns_validation_error(client: AsyncClient) -> None:
     response = await client.post(f"{PROBE_PREFIX}/echo", json={"name": "   "})
 
-    assert_error_body(response, 422, "validation_failed")
+    assert_error_body(response, 422, "validation_error")
 
 
-async def test_negative_null_value_returns_validation_failed(client: AsyncClient) -> None:
+async def test_negative_null_value_returns_validation_error(client: AsyncClient) -> None:
     response = await client.post(f"{PROBE_PREFIX}/echo", json={"name": None})
 
-    assert_error_body(response, 422, "validation_failed")
+    assert_error_body(response, 422, "validation_error")
 
 
 async def test_negative_unparsable_json_returns_invalid_json(client: AsyncClient) -> None:
@@ -64,11 +64,33 @@ async def test_negative_unparsable_json_returns_invalid_json(client: AsyncClient
     assert_error_body(response, 400, "invalid_json")
 
 
+async def test_negative_wrong_content_type_returns_invalid_json(client: AsyncClient) -> None:
+    response = await client.post(
+        f"{PROBE_PREFIX}/echo",
+        content=b'{"name": "shift"}',
+        headers={"Content-Type": "text/plain"},
+    )
+
+    assert_error_body(response, 400, "invalid_json")
+
+
+async def test_negative_missing_content_type_returns_invalid_json(client: AsyncClient) -> None:
+    response = await client.post(f"{PROBE_PREFIX}/echo", content=b'{"name": ')
+
+    assert_error_body(response, 400, "invalid_json")
+
+
 async def test_negative_wrong_method_returns_code(client: AsyncClient) -> None:
     response = await client.get(f"{PROBE_PREFIX}/echo")
 
-    body = assert_error_body(response, 405, "http_405")
-    assert body["code"]
+    assert_error_body(response, 405, "http_405")
+
+
+async def test_negative_domain_validation_error_returns_422(client: AsyncClient) -> None:
+    response = await client.get(f"{PROBE_PREFIX}/invalid")
+
+    body = assert_error_body(response, 422, "validation_error")
+    assert "Shift end" in body["detail"]
 
 
 async def test_negative_domain_error_keeps_its_code(client: AsyncClient) -> None:

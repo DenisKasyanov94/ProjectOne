@@ -20,7 +20,7 @@ class AppError(Exception):
 
 class ValidationError(AppError):
     status_code = 422
-    code = "validation_failed"
+    code = "validation_error"
     detail = "Request validation failed"
 
 

@@ -44,7 +44,6 @@ def upgrade() -> None:
         sa.PrimaryKeyConstraint("id", name="pk_work_centers"),
         sa.UniqueConstraint("identifier", name="uq_work_centers_identifier"),
     )
-    op.create_index("ix_work_centers_identifier", "work_centers", ["identifier"], unique=False)
 
     op.create_table(
         "batches",
@@ -129,7 +128,6 @@ def upgrade() -> None:
         ["batch_id", "is_aggregated"],
         unique=False,
     )
-    op.create_index("ix_products_unique_code", "products", ["unique_code"], unique=False)
 
     op.create_table(
         "webhook_subscriptions",

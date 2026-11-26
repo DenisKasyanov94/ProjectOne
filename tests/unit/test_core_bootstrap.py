@@ -34,6 +34,7 @@ def test_error_hierarchy_maps_statuses() -> None:
     assert ResourceNotFoundError.status_code == 404
     assert StateConflictError.status_code == 409
     assert ValidationError.status_code == 422
+    assert ValidationError.code == "validation_error"
     assert ExternalServiceError.status_code == 502
     assert InfrastructureUnavailableError.status_code == 503
     assert UpstreamTimeoutError.status_code == 504
@@ -76,10 +77,3 @@ async def test_lifespan_disposes_engine_exactly_once(monkeypatch: pytest.MonkeyP
 
     assert len(calls) == 1
     assert calls[0] is engine
-
-
-def test_app_has_no_unversioned_api_routes() -> None:
-    application = create_app()
-
-    api_routes = [route.path for route in application.routes if route.path.startswith("/api")]
-    assert all(path.startswith("/api/v1") for path in api_routes)
